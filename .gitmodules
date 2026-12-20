@@ -1,3 +1,4 @@
 [submodule "vendor/moq"]
 	path = vendor/moq
 	url = git@github.com:cathode-ray-tube/moq.git
+        branch = moq-kit-secure-snapshot
