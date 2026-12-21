@@ -1,6 +1,6 @@
 # moq-kit-secure
 
-**Latest updated version of `moq-kit`, forked to add `moq-secure` support. The `moq-secure` changes are currently in `main`. They will be migrated over to this branch once fully implemented and tested, to integrate with the API changes in the vendored `moq` repo.**  
+**Latest updated version of `moq-kit`, forked to add `moq-secure` support. The `moq-secure` changes are currently in `main`. They will be migrated over to this branch once fully implemented and tested, to integrate with the API changes in the vendored `moq` repo. This will then become the main branch of `moq-kit-secure`**  
 
 Native Swift and Kotlin SDKs for publishing and playing low-latency media streams over QUIC.
 
