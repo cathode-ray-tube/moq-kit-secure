@@ -10,6 +10,8 @@
 
 **UniFFI bindings will be regenerated and wrappers updated.**
 
+**Status: support for `moq-secure` is being added first to this branch to test (using an older commit of the vendored `moq` repo), before being migrated to the new API in `latest` branch**
+
 Native Swift and Kotlin SDKs for publishing and playing low-latency media streams over QUIC.
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
