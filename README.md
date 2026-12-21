@@ -6,7 +6,9 @@
 
 **This will be the initial target for `moq-secure` support, with `h264` and `legacy` container first implemented.**  
 
-**Changes are in the `moq-mux` Rust crate (the main integration point for `moq-secure`). UniFFI bindings will be regenerated and wrappers updated.**
+**Changes are in the `moq-mux` Rust crate (the main integration point for `moq-secure`).**
+
+**UniFFI bindings will be regenerated and wrappers updated.**
 
 Native Swift and Kotlin SDKs for publishing and playing low-latency media streams over QUIC.
 
