@@ -133,7 +133,20 @@ tasks.withType<DokkaTask>().configureEach {
 
 dependencies {
     api(libs.moq)
-    api("dev.moq:moq-ffi-android:0.4.3")
+    api("dev.moq:moq-ffi-android:0.4.4")
+
+    constraints {
+        api("dev.moq:moq-ffi:0.4.4") {
+            version {
+                strictly("0.4.4")
+            }
+        }
+        api("dev.moq:moq-ffi-android:0.4.4") {
+            version {
+                strictly("0.4.4")
+            }
+        }
+    }
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
@@ -149,4 +162,3 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }
-
