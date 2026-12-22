@@ -28,14 +28,16 @@ import com.swmansion.moqkit.publish.source.CameraStreamConfig
 import com.swmansion.moqkit.publish.source.MicrophoneCapture
 import com.swmansion.moqkit.publish.source.MultiCameraCapture
 import com.swmansion.moqkit.publish.source.ScreenCapture
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
+import dev.moq.EncryptionConfig
+import dev.moq.EncryptionKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 enum class VideoResolution(val label: String, val width: Int, val height: Int) {
@@ -100,12 +102,17 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
     val supportedAudioCodecs: List<AudioCodec>
         get() = AudioEncoderConfig.supportedCodecs()
 
-    var isMultiCameraSupported by mutableStateOf(MultiCameraCapture.isSupported(getApplication()))
+    var isMultiCameraSupported by mutableStateOf(
+        MultiCameraCapture.isSupported(getApplication()),
+    )
         private set
 
     val isPublishing get() = publisherState == PublisherState.Publishing
-    val canMuteMicrophone get() = isPublishing && sessionState == Session.State.Connected
-            && microphone != null && trackStates["mic"] != PublishedTrackState.Stopped
+    val canMuteMicrophone
+        get() = isPublishing &&
+            sessionState == Session.State.Connected &&
+            microphone != null &&
+            trackStates["mic"] != PublishedTrackState.Stopped
 
     fun toggleMicrophoneMute() {
         if (!canMuteMicrophone || isChangingMedia) return
@@ -137,33 +144,43 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         if (isChangingMedia) return
         isChangingMedia = true
         operationJob = viewModelScope.launch {
-            try { action() }
-            catch (e: Exception) { lastError = e.message }
-            finally { isChangingMedia = false }
+            try {
+                action()
+            } catch (e: Exception) {
+                lastError = e.message
+            } finally {
+                isChangingMedia = false
+            }
         }
     }
 
-    val canPublish get() = sessionState == Session.State.Idle
-            && publisherState == PublisherState.Idle
-            && !isChangingMedia
-            && publishUnsupportedReason() == null
-    val canStop get() = isPublishing || sessionState == Session.State.Connecting
-            || sessionState == Session.State.Connected
+    val canPublish
+        get() = sessionState == Session.State.Idle &&
+            publisherState == PublisherState.Idle &&
+            !isChangingMedia &&
+            publishUnsupportedReason() == null
 
-    val stateLabel get() = when (val s = sessionState) {
-        Session.State.Idle -> "idle"
-        Session.State.Connecting -> "connecting…"
-        Session.State.Connected -> "connected"
-        is Session.State.Error -> "error: ${s.message}"
-        Session.State.Closed -> "closed"
-    }
+    val canStop
+        get() = isPublishing ||
+            sessionState == Session.State.Connecting ||
+            sessionState == Session.State.Connected
 
-    val publisherStateLabel get() = when (val s = publisherState) {
-        PublisherState.Idle -> "idle"
-        PublisherState.Publishing -> "publishing"
-        PublisherState.Stopped -> "stopped"
-        is PublisherState.Error -> "error: ${s.message}"
-    }
+    val stateLabel
+        get() = when (val s = sessionState) {
+            Session.State.Idle -> "idle"
+            Session.State.Connecting -> "connecting…"
+            Session.State.Connected -> "connected"
+            is Session.State.Error -> "error: ${s.message}"
+            Session.State.Closed -> "closed"
+        }
+
+    val publisherStateLabel
+        get() = when (val s = publisherState) {
+            PublisherState.Idle -> "idle"
+            PublisherState.Publishing -> "publishing"
+            PublisherState.Stopped -> "stopped"
+            is PublisherState.Error -> "error: ${s.message}"
+        }
 
     // Internal state
     private var session: Session? = null
@@ -223,6 +240,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                 frontPreviewSurface = surface
                 multiCamera?.frontSource?.setPreviewSurface(surface)
             }
+
             CameraPosition.Back -> {
                 backPreviewSurface = surface
                 multiCamera?.backSource?.setPreviewSurface(surface)
@@ -306,7 +324,13 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
     fun flipCamera() {
         if (cameraSourceMode != CameraSourceMode.SingleCamera) return
 
-        cameraPosition = if (cameraPosition == CameraPosition.Front) CameraPosition.Back else CameraPosition.Front
+        cameraPosition =
+            if (cameraPosition == CameraPosition.Front) {
+                CameraPosition.Back
+            } else {
+                CameraPosition.Front
+            }
+
         viewModelScope.launch {
             try {
                 camera?.switchCamera()
@@ -362,7 +386,9 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         val s = Session(url = url, parentScope = viewModelScope)
         session = s
 
-        sessionJob = s.state.onEach { sessionState = it }.launchIn(viewModelScope)
+        sessionJob = s.state
+            .onEach { sessionState = it }
+            .launchIn(viewModelScope)
 
         isChangingMedia = true
         operationJob = viewModelScope.launch {
@@ -381,7 +407,12 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                                 it.setPreviewSurface(previewSurface)
                                 camera = it
                             }
-                            tracks += pub.addVideoTrack(name = "camera", source = cam, config = videoConfig)
+                            tracks += pub.addVideoTrack(
+                                name = "camera",
+                                source = cam,
+                                config = videoConfig,
+                                encryptionConfig = demoVideoEncryptionConfig(keyId = 1),
+                            )
                             trackStates["camera"] = PublishedTrackState.Idle
                         }
 
@@ -391,6 +422,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                                 name = "front-camera",
                                 source = capture.frontSource,
                                 config = videoConfig,
+                                encryptionConfig = demoVideoEncryptionConfig(keyId = 2),
                             )
                             trackStates["front-camera"] = PublishedTrackState.Idle
 
@@ -398,6 +430,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                                 name = "back-camera",
                                 source = capture.backSource,
                                 config = videoConfig,
+                                encryptionConfig = demoVideoEncryptionConfig(keyId = 3),
                             )
                             trackStates["back-camera"] = PublishedTrackState.Idle
                         }
@@ -407,20 +440,26 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                 run {
                     val mic = MicrophoneCapture(sampleRate = audioSampleRate)
                     microphone = mic
-                    tracks += pub.addAudioTrack(name = "mic", source = mic, config = audioConfig)
+                    tracks += pub.addAudioTrack(
+                        name = "mic",
+                        source = mic,
+                        config = audioConfig,
+                    )
                     trackStates["mic"] = PublishedTrackState.Idle
                 }
 
                 if (screenEnabled) {
                     val (resultCode, intent) = screenProjectionData
                         ?: error("Screen capture permission not granted. Toggle screen capture off and on again.")
+
                     ContextCompat.startForegroundService(
                         getApplication<Application>(),
-                        Intent(getApplication(), ScreenCaptureService::class.java)
+                        Intent(getApplication(), ScreenCaptureService::class.java),
                     )
                     withTimeout(5_000) {
                         ScreenCaptureService.awaitStarted()
                     }
+
                     val screen = ScreenCapture(
                         intent = intent,
                         resultCode = resultCode,
@@ -430,7 +469,12 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     screenCapture = screen
                     screen.start(getApplication())
-                    tracks += pub.addVideoTrack(name = "screen", source = screen, config = videoConfig)
+                    tracks += pub.addVideoTrack(
+                        name = "screen",
+                        source = screen,
+                        config = videoConfig,
+                        encryptionConfig = demoVideoEncryptionConfig(keyId = 4),
+                    )
                     trackStates["screen"] = PublishedTrackState.Idle
                 }
 
@@ -439,16 +483,53 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                 pub.start()
 
                 observePublisher(pub, tracks)
-                tracks.filterIsInstance<PublishedMediaTrack>().forEach { publicationEnabled[it.name] = it.isEnabled }
+                tracks.filterIsInstance<PublishedMediaTrack>().forEach {
+                    publicationEnabled[it.name] = it.isEnabled
+                }
+
                 if (cameraEnabled) camera?.start(getApplication(), lifecycleOwner)
                 if (micEnabled) microphone?.start()
+
                 isCameraCapturing = camera?.isCapturing == true
                 isMicrophoneCapturing = microphone?.isCapturing == true
             } catch (e: Exception) {
                 lastError = e.message ?: "Unknown error"
                 resetAfterPublishFailure()
-            } finally { isChangingMedia = false }
+            } finally {
+                isChangingMedia = false
+            }
         }
+    }
+
+    /**
+     * Demo-only configuration. The keys and signing seed are fixed test values:
+     * do not use them for real broadcasts.
+     *
+     * Each video track gets a distinct encryption key because each config starts
+     * its counter at zero.
+     */
+    private fun demoVideoEncryptionConfig(keyId: Int): EncryptionConfig {
+        require(keyId in 1..255)
+
+        return EncryptionConfig(
+            keys = listOf(
+                EncryptionKey(
+                    id = keyId.toUByte(),
+                    key = ByteArray(32) { index ->
+                        (index + keyId * 32).toByte()
+                    },
+                ),
+            ),
+            signingKey = ByteArray(32) { index ->
+                (0xA0 + index).toByte()
+            },
+            signatureType = 1u.toUByte(), // SIG_ED25519
+            initialCounter = 0uL,
+            nSigned = 1u.toUByte(), // Sign every frame
+            maybeSign = true,
+            encryptionType = 1u.toUByte(), // ENCRYPTION_CHACHA20_POLY1305
+            padLen = 0u,
+        )
     }
 
     fun stop() {
@@ -459,6 +540,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         val pending = operationJob
         pending?.cancel()
         isChangingMedia = true
+
         // This cleanup also runs after viewModelScope is cancelled by onCleared.
         operationJob = CoroutineScope(Dispatchers.Main.immediate).launch {
             pending?.join()
@@ -481,22 +563,29 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         publisherJobs.clear()
         sessionJob?.cancel()
         sessionJob = null
+
         publisher?.stop()
         session?.close()
         publisher = null
         session = null
+
         publishedTracks = emptyList()
         trackStates.clear()
         publicationEnabled.clear()
         publisherState = PublisherState.Idle
         sessionState = Session.State.Idle
+
         microphone?.close()
         microphone = null
         isMicrophoneMuted = false
         isMicrophoneCapturing = false
+
         screenCapture?.stop()
         screenCapture = null
-        getApplication<Application>().stopService(Intent(getApplication(), ScreenCaptureService::class.java))
+        getApplication<Application>().stopService(
+            Intent(getApplication(), ScreenCaptureService::class.java),
+        )
+
         if (!keepCameraPreview) {
             previewJob?.cancel()
             previewJob?.join()
@@ -546,6 +635,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         val capture = makeMultiCameraCapture(videoConfig)
         applyMultiCameraPreviewSurfaces(capture)
         multiCamera = capture
+
         try {
             capture.start(getApplication(), lifecycleOwner)
             return capture
@@ -583,57 +673,79 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         capture: MultiCameraCapture,
         videoConfig: VideoEncoderConfig,
     ): Boolean =
-        capture.front.width == videoConfig.width
-            && capture.front.height == videoConfig.height
-            && capture.front.frameRate == videoConfig.frameRate
-            && capture.back.width == videoConfig.width
-            && capture.back.height == videoConfig.height
-            && capture.back.frameRate == videoConfig.frameRate
+        capture.front.width == videoConfig.width &&
+            capture.front.height == videoConfig.height &&
+            capture.front.frameRate == videoConfig.frameRate &&
+            capture.back.width == videoConfig.width &&
+            capture.back.height == videoConfig.height &&
+            capture.back.frameRate == videoConfig.frameRate
 
-    private fun currentVideoConfig(): VideoEncoderConfig = VideoEncoderConfig(
-        codec = videoCodec,
-        width = videoResolution.width,
-        height = videoResolution.height,
-        frameRate = videoFrameRate.fps,
-    )
+    private fun currentVideoConfig(): VideoEncoderConfig =
+        VideoEncoderConfig(
+            codec = videoCodec,
+            width = videoResolution.width,
+            height = videoResolution.height,
+            frameRate = videoFrameRate.fps,
+        )
 
-    private fun currentAudioConfig(): AudioEncoderConfig = AudioEncoderConfig(
-        codec = audioCodec,
-        sampleRate = audioSampleRate,
-    )
+    private fun currentAudioConfig(): AudioEncoderConfig =
+        AudioEncoderConfig(
+            codec = audioCodec,
+            sampleRate = audioSampleRate,
+        )
 
     private fun publishUnsupportedReason(
         videoConfig: VideoEncoderConfig = currentVideoConfig(),
         audioConfig: AudioEncoderConfig = currentAudioConfig(),
     ): String? {
-        if (cameraEnabled && cameraSourceMode == CameraSourceMode.MultiCamera && !isMultiCameraSupported) {
+        if (cameraEnabled &&
+            cameraSourceMode == CameraSourceMode.MultiCamera &&
+            !isMultiCameraSupported
+        ) {
             return "Multi-camera capture is not supported on this device"
         }
+
+        if ((cameraEnabled || screenEnabled) && videoConfig.format != "avc1") {
+            return "Video encryption is currently supported only for avc1 (H.264) video"
+        }
+
         if ((cameraEnabled || screenEnabled) && !videoConfig.isSupported) {
-            return videoConfig.unsupportedReason ?: "Selected video codec is not supported"
+            return videoConfig.unsupportedReason
+                ?: "Selected video codec is not supported"
         }
+
         if (micEnabled && !audioConfig.isSupported) {
-            return audioConfig.unsupportedReason ?: "Selected audio codec is not supported"
+            return audioConfig.unsupportedReason
+                ?: "Selected audio codec is not supported"
         }
+
         return null
     }
 
     private fun observePublisher(pub: Publisher, tracks: List<PublishedTrack>) {
-        publisherJobs += pub.state.onEach { publisherState = it }.launchIn(viewModelScope)
+        publisherJobs += pub.state
+            .onEach { publisherState = it }
+            .launchIn(viewModelScope)
 
-        publisherJobs += pub.events.onEach { event ->
-            when (event) {
-                is PublisherEvent.TrackStarted, is PublisherEvent.TrackStopped -> Unit
-                is PublisherEvent.TrackError -> {
-                    lastError = "${event.name}: ${event.message}"
+        publisherJobs += pub.events
+            .onEach { event ->
+                when (event) {
+                    is PublisherEvent.TrackStarted,
+                    is PublisherEvent.TrackStopped -> Unit
+
+                    is PublisherEvent.TrackError -> {
+                        lastError = "${event.name}: ${event.message}"
+                    }
                 }
             }
-        }.launchIn(viewModelScope)
+            .launchIn(viewModelScope)
 
         for (track in tracks) {
-            publisherJobs += track.state.onEach { state ->
-                trackStates[track.name] = state
-            }.launchIn(viewModelScope)
+            publisherJobs += track.state
+                .onEach { state ->
+                    trackStates[track.name] = state
+                }
+                .launchIn(viewModelScope)
         }
     }
 }
