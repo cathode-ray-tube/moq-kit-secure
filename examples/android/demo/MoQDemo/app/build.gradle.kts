@@ -42,7 +42,7 @@ android {
 }
 
 dependencies {
-    implementation("com.swmansion.moqkit:moqkit:0.0.1-local")
+    implementation("com.swmansion.moqkit:moqkit:0.4.4")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)

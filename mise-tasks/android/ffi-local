@@ -52,6 +52,26 @@ command -v python3 >/dev/null || {
   exit 1
 }
 
+NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT/toolchains/llvm/prebuilt" ]]; then
+  echo "android:ffi-local requires ANDROID_NDK_HOME or ANDROID_NDK_ROOT pointing to an Android NDK" >&2
+  exit 1
+fi
+
+NDK_LIBCXX=""
+for candidate in \
+  "$NDK_ROOT"/toolchains/llvm/prebuilt/*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so; do
+  if [[ -f "$candidate" ]]; then
+    NDK_LIBCXX="$candidate"
+    break
+  fi
+done
+
+if [[ -z "$NDK_LIBCXX" ]]; then
+  echo "libc++_shared.so not found in the NDK for $TARGET under $NDK_ROOT" >&2
+  exit 1
+fi
+
 install_rustls_platform_verifier() {
   local manifest_path maven_dir maven_local
 
@@ -98,7 +118,7 @@ echo "==> Building moq-ffi $TARGET library..."
 echo "==> Installing rustls-platform-verifier Android support AAR to Maven local..."
 install_rustls_platform_verifier
 
-echo "==> Staging Kotlin bindings and $ABI JNI library..."
+echo "==> Staging Kotlin bindings and $ABI JNI libraries..."
 rm -rf \
   "$KT_DIR/moq-ffi/src/androidMain/jniLibs" \
   "$KT_DIR/moq-ffi/src/jvmAndAndroidMain/kotlin/uniffi" \
@@ -111,6 +131,10 @@ mkdir -p \
 cp \
   "$OUTPUT_DIR/moq-ffi-$VERSION-$TARGET/lib/libmoq_ffi.so" \
   "$KT_DIR/moq-ffi/src/androidMain/jniLibs/$ABI/libmoq_ffi.so"
+
+cp \
+  "$NDK_LIBCXX" \
+  "$KT_DIR/moq-ffi/src/androidMain/jniLibs/$ABI/libc++_shared.so"
 
 cp \
   "$OUTPUT_DIR/bindings/kotlin/uniffi/moq/moq.kt" \
