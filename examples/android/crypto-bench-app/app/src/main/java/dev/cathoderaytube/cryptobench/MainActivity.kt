@@ -1,4 +1,4 @@
-package dev.moq.cryptobench
+package dev.cathoderaytube.cryptobench
 
 import android.app.Activity
 import android.os.Bundle

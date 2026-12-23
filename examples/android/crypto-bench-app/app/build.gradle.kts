@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.moq.cryptobench"
+    namespace = "dev.cathoderaytube.cryptobench"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.moq.cryptobench"
+        applicationId = "dev.cathoderaytube.cryptobench"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
