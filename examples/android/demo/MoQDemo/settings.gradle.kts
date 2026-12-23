@@ -17,11 +17,11 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        mavenLocal()
         google()
         mavenCentral()
     }
 }
-
 // Reference the local moqkit library directly so this example always reflects
 // the latest local changes without requiring a Maven publish step.
 includeBuild("../../../../android/moqkit") {

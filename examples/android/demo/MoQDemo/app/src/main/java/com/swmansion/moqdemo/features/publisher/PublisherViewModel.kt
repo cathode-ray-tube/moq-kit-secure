@@ -58,10 +58,8 @@ enum class CameraSourceMode(val label: String) {
 
 class PublisherViewModel(application: Application) : AndroidViewModel(application) {
 
-    // Connection settings
     var broadcastPath by mutableStateOf("live/test")
 
-    // Source toggles
     var cameraEnabled by mutableStateOf(true)
     var micEnabled by mutableStateOf(true)
     var isMicrophoneMuted by mutableStateOf(false)
@@ -82,14 +80,12 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
     var cameraPosition by mutableStateOf(CameraPosition.Front)
     var multiCameraMainPreviewPosition by mutableStateOf(CameraPosition.Back)
 
-    // Codec settings
     var videoCodec by mutableStateOf(VideoCodec.H264)
     var audioCodec by mutableStateOf(AudioCodec.AAC)
     var videoResolution by mutableStateOf(VideoResolution.HD)
     var videoFrameRate by mutableStateOf(VideoFrameRate.FPS30)
     var audioSampleRate by mutableStateOf(48_000)
 
-    // Observable state
     var sessionState by mutableStateOf<Session.State>(Session.State.Idle)
     var publisherState by mutableStateOf<PublisherState>(PublisherState.Idle)
     val trackStates = mutableStateMapOf<String, PublishedTrackState>()
@@ -182,7 +178,6 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
             is PublisherState.Error -> "error: ${s.message}"
         }
 
-    // Internal state
     private var session: Session? = null
     private var publisher: Publisher? = null
     private var camera: CameraCapture? = null
@@ -411,7 +406,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
                                 name = "camera",
                                 source = cam,
                                 config = videoConfig,
-                                encryptionConfig = demoVideoEncryptionConfig(keyId = 1),
+                                encryptionConfig = demoVideoEncryptionConfig(keyId = 0),
                             )
                             trackStates["camera"] = PublishedTrackState.Idle
                         }
@@ -509,7 +504,7 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
      * its counter at zero.
      */
     private fun demoVideoEncryptionConfig(keyId: Int): EncryptionConfig {
-        require(keyId in 1..255)
+        require(keyId in 0..255)
 
         return EncryptionConfig(
             keys = listOf(
@@ -523,11 +518,11 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
             signingKey = ByteArray(32) { index ->
                 (0xA0 + index).toByte()
             },
-            signatureType = 1u.toUByte(), // SIG_ED25519
+            signatureType = 1u.toUByte(),
             initialCounter = 0uL,
-            nSigned = 1u.toUByte(), // Sign every frame
+            nSigned = 1u.toUByte(),
             maybeSign = true,
-            encryptionType = 1u.toUByte(), // ENCRYPTION_CHACHA20_POLY1305
+            encryptionType = 1u.toUByte(),
             padLen = 0u,
         )
     }
@@ -541,7 +536,6 @@ class PublisherViewModel(application: Application) : AndroidViewModel(applicatio
         pending?.cancel()
         isChangingMedia = true
 
-        // This cleanup also runs after viewModelScope is cancelled by onCleared.
         operationJob = CoroutineScope(Dispatchers.Main.immediate).launch {
             pending?.join()
             finishPublishing(keepCameraPreview)
